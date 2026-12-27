@@ -1,191 +1,106 @@
 # 💰 Organização Financeira Pessoal
 
-Sistema web simples para controle financeiro pessoal com dashboard, gráfico e gestão de transações.
+Sistema web para controle financeiro pessoal, com login, dashboard, gráfico e gestão de transações. Publicado no Railway com deploy automático a cada push na branch `main`.
 
-## 🛠️ Tecnologias
+**▶️ [Testar a demo ao vivo](https://organizacao-financeira-production-a213b18f.up.railway.app)**
 
-- **Frontend:** HTML5, CSS3, JavaScript (Vanilla ES6+)
-- **Backend:** Python + Flask
-- **Banco de Dados:** SQLite
-- **Gráficos:** Chart.js (CDN)
+Na tela de login, clique em **"Só quero conhecer: entrar na conta demo"** (usuário `demo`, senha `demo123`). A demo tem dados fictícios, permite criar e excluir transações e é restaurada a cada acesso. Como o plano gratuito dorme sem tráfego, o primeiro carregamento pode levar alguns segundos.
 
-## 📁 Estrutura do Projeto
+![Tela do dashboard na conta demo](docs/screenshot.png)
+
+## Funcionalidades
+
+- Login com sessão por cookie; senhas guardadas apenas como hash
+- Conta demo pública com dados fictícios, isolada da conta pessoal
+- Dashboard com saldo, total de entradas e total de saídas
+- Gráfico de entradas × saídas (Chart.js)
+- Criar, listar e excluir transações, com validação no backend
+- Dados isolados por usuário: cada conta só vê e altera as próprias transações
+
+## Tecnologias
+
+- **Backend:** Python + Flask, servido em produção com gunicorn
+- **Banco de dados:** SQLite em volume persistente
+- **Frontend:** HTML5, CSS3 e JavaScript puro (sem framework), servido pelo próprio Flask
+- **Gráficos:** Chart.js via CDN
+- **Deploy:** Railway, a partir do GitHub
+- **Testes:** `unittest` com o cliente de teste do Flask
+
+## Estrutura do projeto
 
 ```
 organizacao-financeira/
-│
 ├── backend/
-│   ├── app.py              # API Flask
-│   ├── database.py         # Funções de banco de dados
-│   └── requirements.txt    # Dependências Python
-│
+│   ├── app.py          # API Flask, autenticação e rotas
+│   └── database.py     # Acesso ao SQLite (usuários e transações)
 ├── frontend/
-│   ├── index.html          # Página principal
-│   ├── style.css           # Estilização
-│   └── script.js           # Lógica JavaScript
-│
-└── README.md
+│   ├── index.html      # Tela de login e dashboard
+│   ├── style.css       # Estilos (variáveis CSS)
+│   └── script.js       # Lógica da tela e chamadas à API
+├── tests/
+│   └── test_api.py     # Testes automatizados da API
+├── docs/
+│   └── screenshot.png  # Print usado neste README
+├── requirements.txt    # Dependências Python
+└── railpack.json       # Comando de início no Railway
 ```
 
-## 🚀 Como Rodar o Projeto
+## Como rodar localmente
 
-### Passo 1: Instalar Python
+Pré-requisito: Python 3.10 ou mais recente.
 
-Certifique-se de ter o Python 3.8+ instalado:
-- Baixe em: https://www.python.org/downloads/
-
-### Passo 2: Instalar Dependências do Backend
-
-Abra o terminal na pasta `backend`:
-
-```bash
+```powershell
+git clone https://github.com/G-abrielmelo/organizacao-financeira.git
+cd organizacao-financeira
+python -m venv venv
+venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 cd backend
-pip install -r requirements.txt
-```
-
-### Passo 3: Iniciar o Servidor Backend
-
-Na mesma pasta `backend`, execute:
-
-```bash
 python app.py
 ```
 
-Você verá:
+Abra http://localhost:5000 e entre pela conta demo. Para criar a conta pessoal local, defina as variáveis de ambiente `ADMIN_USERNAME` e `ADMIN_PASSWORD_HASH` (hash gerado com `werkzeug.security.generate_password_hash`) antes de iniciar o servidor.
+
+## Testes
+
+```powershell
+python -m unittest discover tests -v
 ```
-🚀 Servidor Flask iniciando...
-📍 Acesse: http://localhost:5000
-✅ Banco de dados inicializado!
-```
 
-**Mantenha este terminal aberto!**
+São 9 testes cobrindo criação, listagem, remoção, resumo, validações de entrada, rotas protegidas sem login (401), senha incorreta, isolamento entre usuários e a restauração da demo a cada login. Eles usam um banco SQLite temporário e não tocam nos dados reais.
 
-### Passo 4: Abrir o Frontend
-
-Abra o arquivo `frontend/index.html` no seu navegador:
-
-- **Opção 1:** Dê dois cliques no arquivo `index.html`
-- **Opção 2:** Arraste o arquivo para uma aba do navegador
-- **Opção 3:** Use um servidor local (recomendado para desenvolvimento)
-
-Se usar VS Code, instale a extensão "Live Server" e clique em "Go Live" com o `index.html` aberto.
-
-## 📋 Funcionalidades
-
-### Dashboard
-- ✅ Saldo Total
-- ✅ Total de Entradas (Receitas)
-- ✅ Total de Saídas (Despesas)
-- ✅ Gráfico visual (Chart.js)
-
-### Gestão de Transações
-- ✅ Adicionar nova transação (Descrição, Valor, Tipo, Categoria, Data)
-- ✅ Listar transações recentes em tabela
-- ✅ Excluir transação
-
-### API Endpoints
+## API
 
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
-| GET | `/api/transacoes` | Lista todas as transações |
-| POST | `/api/transacoes` | Cria nova transação |
-| DELETE | `/api/transacoes/<id>` | Remove transação |
-| GET | `/api/resumo` | Retorna totais calculados |
+| POST | `/api/login` | Confere usuário e senha e abre a sessão |
+| POST | `/api/logout` | Encerra a sessão |
+| GET | `/api/me` | Retorna o usuário logado (401 se ninguém) |
+| GET | `/api/transacoes` | Lista as transações do usuário logado |
+| POST | `/api/transacoes` | Cria uma transação |
+| DELETE | `/api/transacoes/<id>` | Remove uma transação do usuário logado |
+| GET | `/api/resumo` | Retorna saldo, entradas e saídas do usuário |
 
-## 🎨 Categorias Disponíveis
+Todas as rotas de transações e resumo exigem login e filtram pelo `usuario_id` da sessão.
 
-- Salário
-- Alimentação
-- Transporte
-- Lazer
-- Moradia
-- Saúde
-- Educação
-- Outros
+## Decisões técnicas
 
-## 🔧 Desenvolvimento
+- **Um serviço só:** o Flask serve o frontend e a API no mesmo endereço, então o cookie de sessão funciona sem malabarismo entre origens diferentes.
+- **Isolamento no banco, não na tela:** toda consulta filtra por `usuario_id`, e o delete exige `id` e `usuario_id` juntos. A demo não consegue ver nem apagar dados da conta pessoal, mesmo conhecendo o id da transação.
+- **Segredos fora do código:** `SECRET_KEY`, usuário e hash da senha do dono e o caminho do banco vêm de variáveis de ambiente. Em produção, o SQLite fica num volume persistente do Railway (`/data`), para os dados sobreviverem a redeploys.
+- **Demo restaurada a cada login:** ao entrar na conta demo, as transações dela são apagadas e os exemplos são reinseridos. Cada visitante encontra a demo no mesmo estado, sem depender do que o anterior fez. O custo aceito é que dois visitantes simultâneos na demo interferem um no outro.
+- **Validação no backend:** descrição, valor positivo, tipo, categoria e data no formato `AAAA-MM-DD` são conferidos na API, não só no formulário.
 
-### Backend (Flask)
+## O que eu aprendi
 
-O arquivo `app.py` configura:
-- Servidor Flask com CORS habilitado
-- 4 endpoints RESTful
-- Inicialização automática do SQLite
+- Separar a API (`app.py`) do acesso ao banco (`database.py`) deixa o código organizado e fácil de testar.
+- Hash de senha e sessão por cookie são o básico de autenticação que todo sistema com login precisa, e dá para implementar sem framework de autenticação.
+- Publicar muda o jogo: ambiente de produção pede servidor de verdade (gunicorn), debug desligado, segredos em variáveis de ambiente e banco em armazenamento persistente.
+- Testes com banco temporário permitem validar regras de negócio e segurança sem tocar nos dados reais.
 
-O arquivo `database.py` contém:
-- Funções para CRUD de transações
-- Cálculo de resumo financeiro
+## Licença
 
-### Frontend
-
-O arquivo `script.js` implementa:
-- Fetch API para consumir endpoints
-- Atualização dinâmica sem recarregar página
-- Gráfico Chart.js atualizado em tempo real
-
-## 📝 Exemplo de Uso
-
-1. **Adicionar Salário:**
-   - Descrição: "Salário Mensal"
-   - Valor: 5000
-   - Tipo: Entrada
-   - Categoria: Salário
-   - Data: (hoje)
-
-2. **Adicionar Despesa:**
-   - Descrição: "Aluguel"
-   - Valor: 1500
-   - Tipo: Saída
-   - Categoria: Moradia
-   - Data: (hoje)
-
-3. **Visualizar:**
-   - Dashboard atualiza automaticamente
-   - Gráfico mostra proporção entrada/saída
-   - Tabela lista todas as transações
-
-## ⚠️ Solução de Problemas
-
-### "Erro ao conectar com o servidor"
-
-- Verifique se o backend está rodando (`python app.py`)
-- Confirme que está acessando `http://localhost:5000`
-- Verifique se o CORS está habilitado no Flask
-
-### Banco de dados não cria
-
-- O SQLite cria o arquivo `financeiro.db` automaticamente na primeira execução
-- O arquivo será criado na pasta `backend/`
-
-### Frontend não carrega dados
-
-- Abra o Console do navegador (F12) para ver erros
-- Verifique se a URL da API está correta no `script.js`
-
-## 🧪 Testes automatizados
-
-A API tem testes automatizados com o cliente de teste do Flask e um
-banco SQLite temporário, cobrindo criação, listagem, remoção, cálculo
-do resumo e as validações de entrada:
-
-```bash
-cd backend
-pip install -r requirements.txt
-python -m unittest discover ../tests -v
-```
-
-## 💡 O que eu aprendi
-
-- Separar a API (`app.py`) do acesso ao banco (`database.py`) deixa o
-  código organizado e fácil de testar.
-- Validar os dados no backend, e não só no formulário, evita registros
-  inválidos mesmo quando a requisição não vem da tela.
-- Testes com banco temporário permitem validar as regras sem tocar nos
-  dados reais.
-
-## 📄 Licença
-
-Projeto educacional - uso livre para estudos.
+Projeto educacional, uso livre para estudos.
 
 ---
 
