@@ -105,6 +105,15 @@ def contar_transacoes(usuario_id):
     conn.close()
     return total
 
+def apagar_transacoes_do_usuario(usuario_id):
+    """Apaga todas as transações desse usuário (usado no reset da demo)"""
+    conn = get_connection()
+    conn.execute(
+        "DELETE FROM transacoes WHERE usuario_id = ?", (usuario_id,)
+    )
+    conn.commit()
+    conn.close()
+
 def get_all_transacoes(usuario_id):
     """Retorna as transações do usuário, mais recentes primeiro"""
     conn = get_connection()

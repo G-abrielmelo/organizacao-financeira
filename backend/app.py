@@ -11,8 +11,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import (
     add_transacao,
+    apagar_transacoes_do_usuario,
     atribuir_transacoes_sem_dono,
-    contar_transacoes,
     criar_usuario,
     delete_transacao,
     get_all_transacoes,
@@ -49,10 +49,9 @@ def semear_usuarios():
         atribuir_transacoes_sem_dono(admin['id'])
 
 
-def semear_demo(usuario_id):
-    """Se a demo estiver vazia, repõe os dados fictícios de exemplo."""
-    if contar_transacoes(usuario_id) > 0:
-        return
+def resetar_demo(usuario_id):
+    """Restaura a demo: apaga o que houver e repõe os dados fictícios."""
+    apagar_transacoes_do_usuario(usuario_id)
     hoje = date.today()
     exemplos = [
         ('Salário', 3500, 'entrada', 'Salário', hoje - timedelta(days=20)),
@@ -95,7 +94,7 @@ def login():
     session.clear()
     session['usuario_id'] = usuario['id']
     if usuario['is_demo']:
-        semear_demo(usuario['id'])
+        resetar_demo(usuario['id'])
     return jsonify({'username': usuario['username'], 'is_demo': bool(usuario['is_demo'])})
 
 

@@ -117,19 +117,28 @@ class TestAPI(unittest.TestCase):
         resposta = self.client.delete(f"/api/transacoes/{novo_id}")
         self.assertEqual(resposta.status_code, 404)
 
-    def test_demo_recebe_exemplos_e_eles_voltam_se_apagados(self):
+    def test_demo_e_restaurada_a_cada_login(self):
         self.client.post("/api/logout")
         self.login("demo", "demo123")
         exemplos = self.client.get("/api/transacoes").get_json()
-        self.assertGreater(len(exemplos), 0)
+        self.assertEqual(len(exemplos), 5)
 
-        for transacao in exemplos:
-            self.client.delete(f"/api/transacoes/{transacao['id']}")
-        self.assertEqual(self.client.get("/api/transacoes").get_json(), [])
+        # Bagunça a demo: cria uma transação e exclui um exemplo.
+        self.criar(descricao="Bagunça do visitante", valor=999)
+        self.client.delete(f"/api/transacoes/{exemplos[0]['id']}")
 
+        # No próximo login, volta exatamente aos 5 exemplos.
         self.client.post("/api/logout")
         self.login("demo", "demo123")
-        self.assertGreater(len(self.client.get("/api/transacoes").get_json()), 0)
+        descricoes = sorted(
+            t["descricao"] for t in self.client.get("/api/transacoes").get_json()
+        )
+        self.assertEqual(
+            descricoes,
+            ["Aluguel", "Cinema", "Mercado", "Salário", "Transporte"],
+        )
+        resumo = self.client.get("/api/resumo").get_json()
+        self.assertEqual(resumo["saldo"], 1609.50)
 
 
 if __name__ == "__main__":
