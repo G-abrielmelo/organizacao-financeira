@@ -9,11 +9,42 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-    <div class="container">
+    <!-- Tela de login: aparece quando ninguém está logado -->
+    <section id="login-section" class="login-section hidden">
+        <div class="login-card">
+            <h1>💰 Organização Financeira</h1>
+            <p class="subtitle">Entre para ver suas finanças</p>
+            <form id="form-login">
+                <div class="form-group">
+                    <label for="login-username">Usuário</label>
+                    <input type="text" id="login-username" autocomplete="username" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-senha">Senha</label>
+                    <input type="password" id="login-senha" autocomplete="current-password" required>
+                </div>
+                <p id="login-erro" class="login-erro hidden"></p>
+                <button type="submit" class="btn-adicionar">Entrar</button>
+            </form>
+            <button id="btn-demo" class="btn-demo" type="button">
+                👀 Só quero conhecer: entrar na conta demo
+            </button>
+            <p class="login-demo-info">
+                A demo tem dados fictícios (usuário <strong>demo</strong>, senha <strong>demo123</strong>).
+                Pode criar e excluir à vontade: os exemplos voltam no próximo acesso.
+            </p>
+        </div>
+    </section>
+
+    <div class="container hidden" id="app-container">
         <!-- Cabeçalho -->
         <header>
             <h1>💰 Organização Financeira Pessoal</h1>
             <p class="subtitle">Controle suas entradas e saídas</p>
+            <div class="user-bar">
+                <span id="usuario-logado"></span>
+                <button id="btn-logout" class="btn-logout" type="button">Sair</button>
+            </div>
         </header>
 
         <!-- Dashboard com Resumo -->

@@ -3,8 +3,7 @@
 Usam o cliente de teste do Flask com um banco SQLite temporário,
 sem tocar no banco real. Para rodar:
 
-    cd backend && pip install -r requirements.txt
-    python -m unittest discover ../tests -v
+    python -m unittest discover tests -v
 """
 
 import os
@@ -13,23 +12,36 @@ import tempfile
 import unittest
 from pathlib import Path
 
-# Banco temporário ANTES de importar a aplicação.
+# Banco temporário e conta de teste ANTES de importar a aplicação.
 _tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
 _tmp.close()
 os.environ["FINANCEIRO_DB"] = _tmp.name
+os.environ["SECRET_KEY"] = "segredo-de-teste"
+os.environ["ADMIN_USERNAME"] = "gabriel"
 sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
 
-from app import app  # noqa: E402
+from werkzeug.security import generate_password_hash  # noqa: E402
+
+os.environ["ADMIN_PASSWORD_HASH"] = generate_password_hash("senha-teste")
+
+from app import app, semear_usuarios  # noqa: E402
 import database  # noqa: E402
 
 
 class TestAPI(unittest.TestCase):
     def setUp(self):
-        # Banco limpo a cada teste.
+        # Banco limpo e usuários semeados a cada teste.
         if os.path.exists(_tmp.name):
             os.remove(_tmp.name)
         database.init_db()
+        semear_usuarios()
         self.client = app.test_client()
+        self.login("gabriel", "senha-teste")
+
+    def login(self, username, senha):
+        return self.client.post(
+            "/api/login", json={"username": username, "senha": senha}
+        )
 
     def criar(self, **sobrescrever):
         dados = {
@@ -80,6 +92,44 @@ class TestAPI(unittest.TestCase):
         for caso in casos:
             with self.subTest(caso=caso):
                 self.assertEqual(self.criar(**caso).status_code, 400)
+
+    def test_sem_login_retorna_401(self):
+        self.client.post("/api/logout")
+        self.assertEqual(self.client.get("/api/transacoes").status_code, 401)
+        self.assertEqual(self.client.get("/api/resumo").status_code, 401)
+        self.assertEqual(self.client.get("/api/me").status_code, 401)
+
+    def test_senha_errada_retorna_401(self):
+        self.client.post("/api/logout")
+        resposta = self.login("gabriel", "senha-errada")
+        self.assertEqual(resposta.status_code, 401)
+
+    def test_demo_nao_ve_nem_apaga_transacao_de_outro_usuario(self):
+        novo_id = self.criar(descricao="Gasto pessoal do Gabriel").get_json()["id"]
+
+        self.client.post("/api/logout")
+        self.login("demo", "demo123")
+
+        descricoes = [
+            t["descricao"] for t in self.client.get("/api/transacoes").get_json()
+        ]
+        self.assertNotIn("Gasto pessoal do Gabriel", descricoes)
+        resposta = self.client.delete(f"/api/transacoes/{novo_id}")
+        self.assertEqual(resposta.status_code, 404)
+
+    def test_demo_recebe_exemplos_e_eles_voltam_se_apagados(self):
+        self.client.post("/api/logout")
+        self.login("demo", "demo123")
+        exemplos = self.client.get("/api/transacoes").get_json()
+        self.assertGreater(len(exemplos), 0)
+
+        for transacao in exemplos:
+            self.client.delete(f"/api/transacoes/{transacao['id']}")
+        self.assertEqual(self.client.get("/api/transacoes").get_json(), [])
+
+        self.client.post("/api/logout")
+        self.login("demo", "demo123")
+        self.assertGreater(len(self.client.get("/api/transacoes").get_json()), 0)
 
 
 if __name__ == "__main__":

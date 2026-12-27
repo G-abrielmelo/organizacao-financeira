@@ -2,9 +2,16 @@
 // script.js - Lógica do Frontend (Fetch API)
 // ===========================================
 
-const API_URL = "http://localhost:5000/api";
+// Endereço relativo: funciona no localhost e no Railway sem trocar código,
+// porque o Flask serve a tela e a API no mesmo endereço.
+const API_URL = "/api";
 
 // Elementos do DOM
+const loginSection = document.getElementById("login-section");
+const appContainer = document.getElementById("app-container");
+const formLogin = document.getElementById("form-login");
+const loginErro = document.getElementById("login-erro");
+const usuarioLogadoEl = document.getElementById("usuario-logado");
 const formTransacao = document.getElementById("form-transacao");
 const tabelaTransacoes = document.getElementById("tabela-transacoes").querySelector("tbody");
 const saldoTotalEl = document.getElementById("saldo-total");
@@ -13,14 +20,80 @@ const totalSaidasEl = document.getElementById("total-saidas");
 const mensagemSemTransacoes = document.getElementById("mensagem-sem-transacoes");
 let chartInstance = null;
 
+// ==================== AUTENTICAÇÃO ====================
+
+function mostrarLogin() {
+    appContainer.classList.add("hidden");
+    loginSection.classList.remove("hidden");
+}
+
+function mostrarApp(usuario) {
+    loginSection.classList.add("hidden");
+    appContainer.classList.remove("hidden");
+    usuarioLogadoEl.textContent = usuario.is_demo
+        ? "👀 Conta demo (dados fictícios)"
+        : `👤 ${usuario.username}`;
+    carregarDados();
+}
+
+async function verificarSessao() {
+    try {
+        const response = await fetch(`${API_URL}/me`);
+        if (response.ok) {
+            mostrarApp(await response.json());
+        } else {
+            mostrarLogin();
+        }
+    } catch (error) {
+        console.error("Erro ao verificar sessão:", error);
+        mostrarLogin();
+    }
+}
+
+async function fazerLogin(username, senha) {
+    loginErro.classList.add("hidden");
+    try {
+        const response = await fetch(`${API_URL}/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, senha })
+        });
+        const resultado = await response.json();
+        if (response.ok) {
+            mostrarApp(resultado);
+        } else {
+            loginErro.textContent = resultado.erro || "Não foi possível entrar.";
+            loginErro.classList.remove("hidden");
+        }
+    } catch (error) {
+        console.error("Erro ao entrar:", error);
+        loginErro.textContent = "Erro ao conectar com o servidor.";
+        loginErro.classList.remove("hidden");
+    }
+}
+
+formLogin.addEventListener("submit", (event) => {
+    event.preventDefault();
+    fazerLogin(
+        document.getElementById("login-username").value.trim(),
+        document.getElementById("login-senha").value
+    );
+});
+
+document.getElementById("btn-demo").addEventListener("click", () => {
+    fazerLogin("demo", "demo123");
+});
+
+document.getElementById("btn-logout").addEventListener("click", async () => {
+    await fetch(`${API_URL}/logout`, { method: "POST" });
+    mostrarLogin();
+});
+
 // ==================== INICIALIZAÇÃO ====================
 
 document.addEventListener("DOMContentLoaded", () => {
-    // Define a data de hoje como padrão no formulário
     document.getElementById("data").valueAsDate = new Date();
-
-    // Carrega os dados iniciais
-    carregarDados();
+    verificarSessao();
 });
 
 // ==================== FUNÇÕES PRINCIPAIS ====================
@@ -34,21 +107,31 @@ async function carregarDados() {
 }
 
 /**
+ * Se a sessão caiu (401), volta pra tela de login.
+ * Retorna true quando tratou o 401.
+ */
+function tratar401(response) {
+    if (response.status === 401) {
+        mostrarLogin();
+        return true;
+    }
+    return false;
+}
+
+/**
  * Carrega o resumo financeiro (saldo, entradas, saídas)
  */
 async function carregarResumo() {
     try {
         const response = await fetch(`${API_URL}/resumo`);
+        if (tratar401(response)) return;
         const resumo = await response.json();
 
-        // Atualiza os cards do dashboard
         saldoTotalEl.textContent = formatarMoeda(resumo.saldo);
         totalEntradasEl.textContent = formatarMoeda(resumo.total_entradas);
         totalSaidasEl.textContent = formatarMoeda(resumo.total_saidas);
 
-        // Atualiza o gráfico
         atualizarGrafico(resumo);
-
     } catch (error) {
         console.error("Erro ao carregar resumo:", error);
         alert("Erro ao carregar dados do servidor. Verifique se o backend está rodando.");
@@ -61,26 +144,32 @@ async function carregarResumo() {
 async function carregarTransacoes() {
     try {
         const response = await fetch(`${API_URL}/transacoes`);
+        if (tratar401(response)) return;
         const transacoes = await response.json();
 
-        // Limpa a tabela
         tabelaTransacoes.innerHTML = "";
 
-        // Mostra ou esconde mensagem de "sem transações"
         if (transacoes.length === 0) {
             mensagemSemTransacoes.style.display = "block";
         } else {
             mensagemSemTransacoes.style.display = "none";
-
-            // Adiciona cada transação na tabela
             transacoes.forEach(transacao => {
                 adicionarLinhaTabela(transacao);
             });
         }
-
     } catch (error) {
         console.error("Erro ao carregar transações:", error);
     }
+}
+
+/**
+ * Escapa texto digitado pelo usuário antes de entrar no innerHTML,
+ * pra descrição virar texto na tela, nunca código executável (XSS).
+ */
+function escaparHTML(texto) {
+    const div = document.createElement("div");
+    div.textContent = texto;
+    return div.innerHTML;
 }
 
 /**
@@ -96,8 +185,8 @@ function adicionarLinhaTabela(transacao) {
 
     linha.innerHTML = `
         <td>${dataFormatada}</td>
-        <td>${transacao.descricao}</td>
-        <td>${transacao.categoria}</td>
+        <td>${escaparHTML(transacao.descricao)}</td>
+        <td>${escaparHTML(transacao.categoria)}</td>
         <td><span class="badge ${tipoClass}">${tipoTexto}</span></td>
         <td>${valorFormatado}</td>
         <td>
@@ -127,11 +216,10 @@ async function adicionarTransacao(event) {
     try {
         const response = await fetch(`${API_URL}/transacoes`, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify(dados)
         });
+        if (tratar401(response)) return;
 
         const resultado = await response.json();
 
@@ -139,11 +227,10 @@ async function adicionarTransacao(event) {
             alert("✅ " + resultado.mensagem);
             formTransacao.reset();
             document.getElementById("data").valueAsDate = new Date();
-            carregarDados(); // Recarrega dashboard e tabela
+            carregarDados();
         } else {
             alert("❌ Erro: " + resultado.erro);
         }
-
     } catch (error) {
         console.error("Erro ao adicionar transação:", error);
         alert("Erro ao conectar com o servidor.");
@@ -162,21 +249,22 @@ async function excluirTransacao(id) {
         const response = await fetch(`${API_URL}/transacoes/${id}`, {
             method: "DELETE"
         });
+        if (tratar401(response)) return;
 
         const resultado = await response.json();
 
         if (response.ok) {
             alert("✅ " + resultado.mensagem);
-            carregarDados(); // Recarrega dashboard e tabela
+            carregarDados();
         } else {
             alert("❌ Erro: " + resultado.erro);
         }
-
     } catch (error) {
         console.error("Erro ao excluir transação:", error);
         alert("Erro ao conectar com o servidor.");
     }
 }
+
 
 // ==================== GRÁFICO (Chart.js) ====================
 
