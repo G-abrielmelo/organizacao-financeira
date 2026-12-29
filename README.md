@@ -1,3 +1,5 @@
+🇧🇷 **Português** · 🇺🇸 [English](README.en.md)
+
 # 💰 Organização Financeira Pessoal
 
 Sistema web para controle financeiro pessoal, com login, dashboard, gráfico e gestão de transações. Publicado no Railway com deploy automático a cada push na branch `main`.
